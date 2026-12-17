@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -16,7 +17,7 @@ import { getSiteSettingsOrFallback, getDefaultConsultant } from "@/lib/site-sett
 import { resolveConsultant } from "@/lib/consultant";
 import { sortImages, visibleDetailRows, parseNearby, primaryImageUrl, daysAgo, mergeListingHighlightLines } from "@/lib/listing-utils";
 import { normalizeFloorFromListing } from "@/lib/floor-field";
-import { getNearbyPoiRowsForListing } from "@/lib/osm-nearby";
+import { ListingNearbySection, ListingNearbySectionSkeleton } from "@/components/site/ListingNearbySection";
 import { toVideoEmbedUrl } from "@/lib/video-embed";
 import { PhotoGallery } from "@/components/site/PhotoGallery";
 import { PropertyCard } from "@/components/site/PropertyCard";
@@ -140,9 +141,7 @@ export default async function ListingDetailPage({ params }: Props) {
   const allDetailRows = [...structuredRows, ...detailRows];
   const features = mergeListingHighlightLines(listing as Record<string, unknown>);
   const nearbyManual = parseNearby(listing.nearbyPlaces);
-  const nearbyAuto = listing.nearbyEnabled ? await getNearbyPoiRowsForListing(listing) : [];
-  const showNearbySection =
-    listing.nearbyEnabled && (nearbyAuto.length > 0 || nearbyManual.length > 0);
+  const nearbyLabels = { title: t("nearby"), extraInfo: t("extraInfo") };
 
   const SIMILAR_LIMIT = 4;
   const consultantRaw = await getListingsByConsultantSafe(
@@ -403,44 +402,10 @@ export default async function ListingDetailPage({ params }: Props) {
             </section>
           ) : null}
 
-          {showNearbySection ? (
-            <section className="mt-12">
-              <h2 className="font-headline text-lg font-bold text-primary">{t("nearby")}</h2>
-              {nearbyAuto.length > 0 ? (
-                <ul className="mt-4 space-y-2">
-                  {nearbyAuto.map((row) => (
-                    <li
-                      key={row.categoryId}
-                      className="rounded-xl bg-surface-high px-4 py-3 text-sm shadow-[var(--shadow-ambient)] ring-1 ring-primary/[0.06]"
-                    >
-                      <p className="label-sm text-on-surface/45">{row.categoryLabel}</p>
-                      <div className="mt-1 flex justify-between gap-3">
-                        <span className="font-medium text-primary">{row.name}</span>
-                        <span className="shrink-0 tabular-nums font-medium text-on-surface/50">{row.distanceLabel}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {nearbyManual.length > 0 ? (
-                <>
-                  {nearbyAuto.length > 0 ? (
-                    <h3 className="mt-8 font-headline text-base font-bold text-primary">{t("extraInfo")}</h3>
-                  ) : null}
-                  <ul className={`space-y-2 ${nearbyAuto.length > 0 ? "mt-3" : "mt-4"}`}>
-                    {nearbyManual.map((n) => (
-                      <li
-                        key={n.name + n.distance}
-                        className="flex justify-between rounded-xl bg-surface-high px-4 py-3 text-sm shadow-[var(--shadow-ambient)]"
-                      >
-                        <span className="text-primary">{n.name}</span>
-                        <span className="font-medium text-on-surface/50">{n.distance}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </section>
+          {listing.nearbyEnabled ? (
+            <Suspense fallback={<ListingNearbySectionSkeleton manualRows={nearbyManual} labels={nearbyLabels} />}>
+              <ListingNearbySection listing={listing} manualRows={nearbyManual} labels={nearbyLabels} />
+            </Suspense>
           ) : null}
 
         </div>
